@@ -1,409 +1,129 @@
-# LocalSense 项目说明
+# LocalSense Project Description
 
-## 1. 项目简介
+## Overview
 
-LocalSense 是我们做的一个本地专注度分析网站。
+LocalSense is a local-first focus analysis website that uses a regular laptop camera to help users understand the quality of their study or work sessions.
 
-它使用电脑自带摄像头，实时观察用户学习或工作时的面部状态、眼睛状态、视线方向和头部姿态。
+Most productivity tools only measure time. They can tell a user that they studied for 60 minutes, but they cannot explain whether the user was actually focused during those 60 minutes.
 
-系统不会把摄像头画面上传到云端，而是在本机完成识别、计算和分析。
+LocalSense tries to solve that gap. It observes visual signals such as eye openness, gaze direction, head posture, and simple facial cues, then converts them into explainable focus scores and a session timeline.
 
-我们想解决的问题是：很多学习工具只能告诉用户“学了多久”，但不能告诉用户“这段时间到底有多专注”。
+The webcam stream is processed locally on the user's computer. Raw video is not uploaded to the cloud.
 
-比如一个人坐在电脑前 60 分钟，计时器会认为他学习了 60 分钟。
+## Core User Problem
 
-但真实情况可能是前 20 分钟很专注，中间 10 分钟频繁走神，后面又因为疲劳导致效率下降。
+Students and knowledge workers often spend long periods sitting at a desk without knowing how much of that time was truly productive.
 
-LocalSense 想把这种过程记录下来，让用户结束后能看到自己什么时候专注、什么时候不专注，以及分数变化可能来自哪些身体信号。
+A timer can record duration, but it cannot show:
 
-## 2. 为什么做这个项目
+- when the user started losing attention
+- whether the user looked away from the task
+- whether the user became tired
+- whether the user was focused on a screen or on paper
+- which time blocks were strong or weak
 
-我们自己在学习、写代码、看资料时，经常会发现一个问题：坐了很久不代表真的高效。
+LocalSense turns a study session into a visible timeline, so users can review their attention pattern after they stop recording.
 
-传统工具通常只记录时间，或者通过屏蔽网站、强制监督来管理用户。
+## Current Demo Flow
 
-这两类工具都有局限。
+1. The user runs `.\run.ps1`.
+2. The website opens at `http://127.0.0.1:8765`.
+3. The user chooses a work mode: `Computer work`, `Paper work`, or `Mixed work`.
+4. The user clicks start.
+5. The camera opens and the page shows live video, focus score, chart, and status timeline.
+6. The user stops the session.
+7. LocalSense shows a session analysis with overall attention, focused time percentage, duration, and focus segments.
 
-计时工具不知道用户是否真的在专注。
+The default chart only shows the main attention score. Extra metrics can be turned on when the user wants to understand why the score changed.
 
-强监督工具又容易带来压力和隐私问题。
+## Iteration History
 
-所以我们想做一个更轻量的工具：
+We built LocalSense step by step.
 
-- 用户主动开启。
-- 用户可以随时停止。
-- 视频在本地处理。
-- 结束后给用户一份可以复盘的分析。
-- 不用单次分数评价一个人的能力或态度。
+First, we only captured one webcam frame with OpenCV. This proved that the project could use a built-in computer sensor.
 
-LocalSense 的重点不是监控别人，而是帮助用户理解自己的学习状态。
+Then we changed the capture logic into a real-time loop. The backend now targets about 20 FPS with a 50ms processing interval.
 
-## 3. 当前功能
+After that, we added MediaPipe Face Landmarker to detect face landmarks, iris points, and blendshape scores. MediaPipe does not directly decide whether the user is focused. It only provides low-level visual signals.
 
-现在 LocalSense 已经可以在本机运行。
+Next, we converted raw states into quantitative scores, including:
 
-启动命令是：
+- `attention_score`
+- `eye_open_score`
+- `gaze_center_score`
+- `gaze_mode_score`
+- `head_mode_score`
+- `mouth_open_score`
+- `smile_score`
+- `brow_tension_score`
 
-```powershell
-.\run.ps1
-```
+We also fixed early misjudgments. Looking slightly left or right no longer automatically means `looking-away`; the system now requires both gaze deviation and head deviation. Blinking also no longer creates a tired state; eyes must stay closed for about 800ms before the system marks `tired-like`.
 
-默认打开地址：
+Finally, we turned the prototype into a website with live video, charts, a timeline, and a final session analysis.
 
-```text
-http://127.0.0.1:8765
-```
+## Work Modes
 
-网站有两个主要页面：
+Focus does not always mean looking at the screen.
 
-- Home
-- Start Focusing
+LocalSense supports three modes:
 
-Home 页面介绍项目用途、隐私方式和工作模式。
+| Mode | Use Case | Scoring Logic |
+| --- | --- | --- |
+| Computer work | coding, writing, online learning | looking at the screen and facing forward increases focus |
+| Paper work | reading, writing notes, solving problems | looking downward and lowering the head increases focus |
+| Mixed work | switching between screen and paper | forward and downward are accepted; left, right, and upward reduce focus |
 
-Start Focusing 页面是真正的检测界面。
+This matters because many tools treat looking down as distraction, but for paper-based learning it is usually the correct focused behavior.
 
-用户点击开始后，系统会打开摄像头，并实时显示：
+## Technical Architecture
 
-- 摄像头画面。
-- 当前专注度。
-- 当前眼睛、视线、头部和表情状态。
-- 专注度图表。
-- 状态时间线。
-
-用户点击停止后，页面会显示 session analysis，包括：
-
-- 综合专注度。
-- 专注时间比例。
-- 本次记录时长。
-- 专注、稍微不专注、明显不专注的时间段。
-
-停止后图表不会消失，用户仍然可以查看整段记录的趋势，也可以打开详细指标。
-
-## 4. 项目迭代过程
-
-### 4.1 摄像头截图
-
-项目最开始只做了一件事：确认电脑摄像头能被程序调用。
-
-我们用 OpenCV 打开默认摄像头，读取一帧画面，并保存到本地 `captures` 文件夹。
-
-对应文件是：
+The main pipeline is:
 
 ```text
-src/localsense/camera.py
+webcam
+-> OpenCV frame capture
+-> MediaPipe Face Landmarker
+-> face landmarks + iris points + blendshapes
+-> focus_core.py metric calculation
+-> web_server.py API and MJPEG video stream
+-> app.js chart, timeline, and session analysis
 ```
 
-这一步验证了项目能使用电脑自带传感器。
-
-### 4.2 实时视频
-
-单张图片只能证明摄像头可用，不能做专注度分析。
-
-所以我们把逻辑改成持续读取摄像头帧。
-
-最初目标是每 100ms 截取一次图像，后面改成约 20 FPS。
-
-后端默认参数是：
+Main files:
 
 ```text
---interval-ms 50
-```
-
-这样用户能看到接近实时的视频和分数变化。
-
-### 4.3 加入人脸模型
-
-只读取图像还不够，我们还需要知道人脸、眼睛、嘴巴和头部方向。
-
-所以我们加入了 MediaPipe Face Landmarker。
-
-模型文件是：
-
-```text
+run.ps1
 models/face_landmarker.task
+src/localsense/camera.py
+src/localsense/focus_core.py
+src/localsense/web_server.py
+src/localsense/realtime_app.py
+src/app/index.html
+src/app/css/style.css
+src/app/js/app.js
 ```
 
-它可以输出人脸关键点、虹膜关键点和表情 blendshape 分数。
+The backend uses Python standard library HTTP tools instead of Flask or FastAPI. This keeps the local demo smaller and easier to run.
 
-模型不直接判断“专注”或“不专注”，它只提供底层视觉信号。
+## Core Algorithm
 
-真正的专注度计算由 `focus_core.py` 完成。
-
-### 4.4 状态量化
-
-一开始我们只识别人脸状态，但标签不够精细。
-
-比如“稍微偏左”和“明显看向左边”不应该被当成一样。
-
-所以我们把状态转成 0 到 100 的分数。
-
-当前主要指标包括：
-
-| 指标 | 含义 |
-| --- | --- |
-| `attention_score` | 综合专注度 |
-| `eye_open_score` | 眼睛睁开程度 |
-| `gaze_center_score` | 视线居中程度 |
-| `gaze_mode_score` | 按工作模式调整后的视线分 |
-| `head_mode_score` | 按工作模式调整后的头部姿态分 |
-| `mouth_open_score` | 嘴巴张开程度 |
-| `smile_score` | 微笑程度 |
-| `brow_tension_score` | 眉部紧张程度 |
-
-分数化之后，前端可以实时画图，后端也可以生成 session analysis。
-
-### 4.5 修正 looking-away 误判
-
-早期版本中，只要视线稍微偏左或偏右，就可能被判断为 looking-away。
-
-这个判断太严格，因为用户看屏幕时眼睛也会自然移动。
-
-后来我们把判断改成多个条件同时满足：
+Eye state is calculated using both eye aspect ratio and MediaPipe blink blendshape scores.
 
 ```text
-gaze in {left, right}
-and gaze_center_score < 60
-and head_forward_score < 80
+ear < 0.18 or blink > 0.55 => eyes closed
 ```
 
-也就是说，只有眼睛明显偏离，并且头部也没有朝向屏幕，才认为用户 looking-away。
-
-这样可以减少正常看屏幕时的误判。
-
-### 4.6 修正眨眼误判疲劳
-
-早期版本还有一个问题：用户只要眨眼，就可能被识别为 tired-like。
-
-但眨眼是正常行为，不应该等于疲劳。
-
-所以我们加入了持续时间门控。
-
-现在只有当眼睛闭合持续超过默认 800ms 时，才会标记为：
+Gaze is estimated from iris position.
 
 ```text
-tired-like
-```
-
-普通眨眼不会单独记录，也不会立刻影响状态判断。
-
-### 4.7 实时图表和时间线
-
-当每一帧都有分数后，我们把分数画到网页上。
-
-默认图表只显示 `attention_score`，让用户先看到最重要的信息。
-
-如果用户打开详细指标，就可以查看其他分数。
-
-我们还加入了 timeline，用颜色记录每个时间点的状态。
-
-鼠标放在图表上时，会显示当时的时间和专注度。
-
-鼠标放在 timeline 上时，会显示当时的时间和状态。
-
-### 4.8 做成网站
-
-原来项目只是 Python 脚本和 OpenCV 窗口。
-
-后来我们把它做成网站，前端在 `src/app`，后端在 `src/localsense`。
-
-用户不需要看命令行输出，只需要打开网页并点击按钮。
-
-这让项目更像一个真实产品，而不是单纯算法 demo。
-
-### 4.9 三种工作模式
-
-我们发现专注度不能只按“是否看屏幕”判断。
-
-很多学习场景不是一直看电脑。
-
-比如做题、看书、写笔记时，低头反而是专注状态。
-
-所以我们加入了三种模式：
-
-| 模式 | 适合场景 | 判断方式 |
-| --- | --- | --- |
-| Computer work | 编程、写文档、看网课 | 看屏幕和头朝前更高分 |
-| Paper work | 看书、写题、做笔记 | 眼睛向下和低头更高分 |
-| Mixed work | 屏幕和纸面混合 | 向前和向下都可以，左右或向上扣分 |
-
-这个改动让项目更符合真实学习行为。
-
-### 4.10 停止后分析
-
-用户停止记录后，系统会分析整段 session。
-
-它会把专注度分成：
-
-```text
-Focused
-Slightly unfocused
-Unfocused
-```
-
-判断规则是：
-
-```text
-score >= 75  => Focused
-score >= 55  => Slightly unfocused
-score < 55   => Unfocused
-```
-
-停止后的图表会按总时长压缩成约 20 个节点，每个节点取对应时间段的平均值。
-
-这样不管用户记录 1 分钟还是 30 分钟，图表都能展示完整趋势。
-
-## 5. 技术架构
-
-LocalSense 的整体链路是：
-
-```text
-摄像头
--> OpenCV 读取视频帧
--> MediaPipe 检测人脸关键点和 blendshape
--> focus_core.py 计算指标
--> web_server.py 提供 API 和视频流
--> app.js 渲染图表、timeline 和分析结果
-```
-
-主要文件结构：
-
-```text
-localsense/
-  README.md
-  requirements.txt
-  run.ps1
-  models/face_landmarker.task
-  src/app/index.html
-  src/app/css/style.css
-  src/app/js/app.js
-  src/localsense/camera.py
-  src/localsense/focus_core.py
-  src/localsense/realtime_app.py
-  src/localsense/web_server.py
-```
-
-`camera.py` 负责打开摄像头。
-
-Windows 下使用 `cv2.CAP_DSHOW`，可以减少摄像头启动慢或打不开的问题。
-
-`focus_core.py` 是核心算法文件。
-
-它负责计算眼睛睁开程度、视线方向、头部姿态、嘴巴状态、微笑程度、眉部紧张程度，并根据工作模式计算专注度。
-
-`web_server.py` 是本地 Web 后端。
-
-它使用 Python 标准库 `ThreadingHTTPServer` 和 `BaseHTTPRequestHandler`，没有额外引入 Flask 或 FastAPI。
-
-这样可以减少依赖，让项目更容易在本机跑起来。
-
-`app.js` 是前端主要逻辑。
-
-它负责请求 `/start`、`/metrics`、`/video` 和 `/stop`，并绘制图表、timeline 和 session analysis。
-
-## 6. 后端 API
-
-当前后端主要有四个接口：
-
-| 接口 | 方法 | 作用 |
-| --- | --- | --- |
-| `/start` | POST | 开始摄像头检测 |
-| `/metrics` | GET | 获取当前分数、状态和历史 |
-| `/video` | GET | 返回实时 MJPEG 视频流 |
-| `/stop` | POST | 停止检测并生成分析 |
-
-`/start` 会接收工作模式：
-
-```json
-{
-  "mode": "computer"
-}
-```
-
-mode 可以是 `computer`、`paper` 或 `mixed`。
-
-`/metrics` 会返回当前运行状态、FPS、当前分数、状态颜色、历史数据和分析结果。
-
-`/video` 使用 MJPEG 视频流，前端可以直接放进图片标签里显示。
-
-`/stop` 会停止后台 worker，并返回 session analysis 和压缩后的 history。
-
-## 7. 核心算法
-
-### 7.1 眼睛状态
-
-眼睛状态使用两种信号：
-
-- 眼睛关键点计算出的 EAR。
-- MediaPipe blendshape 中的 blink 分数。
-
-EAR 可以理解为：
-
-```text
-眼睛上下距离 / 眼睛左右宽度
-```
-
-当前判断：
-
-```text
-ear < 0.18 or blink > 0.55 => closed
-```
-
-`eye_open_score` 越高，说明眼睛越稳定睁开。
-
-### 7.2 视线方向
-
-系统使用虹膜关键点判断视线。
-
-水平视线：
-
-```text
-ratio < 0.42 => left
-ratio > 0.58 => right
+horizontal ratio < 0.42 => left
+horizontal ratio > 0.58 => right
 otherwise => center
 ```
 
-垂直视线：
+Head posture is estimated with OpenCV `solvePnP`, producing pitch, yaw, and roll.
 
-```text
-ratio < 0.42 => up
-ratio > 0.58 => down
-otherwise => center
-```
-
-Computer work 更关注 center。
-
-Paper work 更关注 down。
-
-### 7.3 头部姿态
-
-头部姿态使用 OpenCV 的 `solvePnP`。
-
-系统根据人脸关键点估计 pitch、yaw 和 roll。
-
-判断规则是：
-
-```text
-yaw < -12   => left
-yaw > 12    => right
-pitch < -12 => down
-pitch > 12  => up
-otherwise   => forward
-```
-
-### 7.4 表情辅助信号
-
-系统还会计算嘴巴张开、smile-like、frown-like 和 tired-like。
-
-这些不会主导专注度，只作为辅助指标。
-
-原因是表情很容易被误解。
-
-比如皱眉可能是不开心，也可能是认真思考。
-
-### 7.5 专注度公式
-
-当前公式是：
+The final attention score is:
 
 ```text
 attention_score =
@@ -415,209 +135,124 @@ attention_score =
   + (100 - smile_score) * 0.02
 ```
 
-权重设计思路是：视线方向和眼睛闭合最重要，其次是头部朝向，表情和嘴部只做轻微影响。
+The highest weights are gaze direction and eye openness, because they are the strongest signals for this use case. Head posture is secondary. Facial expression signals only have small weights because they are easy to misinterpret.
 
-## 8. MediaPipe 的使用方式
+## Session Analysis
 
-MediaPipe 是一个本地视觉识别工具。
+When the user stops recording, LocalSense summarizes the whole session.
 
-我们使用的是 Face Landmarker。
-
-它不是直接告诉我们“这个人专不专注”。
-
-它提供的是更底层的数据：人脸点位、虹膜点位和表情 blendshape 分数。
-
-我们再用这些数据计算自己的专注度。
-
-加载配置包括：
+The backend classifies time blocks as:
 
 ```text
-running_mode = VIDEO
-num_faces = 1
-output_face_blendshapes = True
+score >= 75 => Focused
+score >= 55 => Slightly unfocused
+score < 55 => Unfocused
 ```
 
-选择本地模型的原因是：摄像头画面比较敏感，本地处理延迟更低，现场演示也不依赖云端网络。
+The stopped session chart is compressed into about 20 points. Each point represents the average score of that time segment, so the user can still inspect the whole session even if the recording was long.
 
-## 9. 前端可视化
+## Business Value
 
-前端默认只显示综合专注度。
+LocalSense has value because it gives users feedback that a normal timer cannot provide.
 
-如果用户想看原因，可以打开详细指标。
+Potential users include students, exam takers, self-study room users, online learners, and knowledge workers.
 
-图表 y 轴默认是：
+The product can grow in several directions:
 
-```text
-40 - 100
-```
+- a personal focus tracking app
+- a privacy-friendly desktop productivity tool
+- a self-study room add-on service
+- an online learning platform plugin
+- a local session report generator
 
-如果当前显示的指标低于 40，y 轴最低值会自动降到那个最低值。
+The main advantage is low hardware cost. Users only need a normal webcam.
 
-timeline 用颜色显示状态变化。
+Another advantage is privacy. Since the analysis runs locally, LocalSense is easier to trust than a cloud camera monitoring product.
 
-用户可以通过 hover 查看具体时间点。
+## Social Impact
 
-结束后图表会保留整段 session 的压缩结果。
+LocalSense is designed for self-reflection, not surveillance.
 
-## 10. 商业价值
+Positive impact:
 
-LocalSense 的商业价值来自三个点。
+- helps users understand their attention patterns
+- reduces wasted study time
+- supports both screen-based and paper-based learning
+- shows a privacy-friendly way to use computer vision
+- gives users explainable feedback instead of a black-box judgment
 
-第一，普通用户有真实需求。
+The project also has risks. Camera-based analysis can become harmful if it is used as forced monitoring.
 
-很多学生和知识工作者都想知道自己学习时到底有没有专注。
+Our intended principles are:
 
-现在他们通常只能看学习时长。
+- the user starts the session voluntarily
+- the camera status is visible
+- the user can stop at any time
+- raw video is not uploaded
+- scores should not be used to judge personality, effort, or ability
+- visual labels such as `tired-like` or `frown-like` are not medical or psychological conclusions
 
-LocalSense 可以告诉用户哪段时间最专注、哪段时间开始分心、是否经常看向旁边、是否有明显疲劳。
+## Validation
 
-第二，不需要额外硬件。
-
-很多注意力检测设备需要眼动仪或可穿戴设备。
-
-这些设备成本高，也不适合日常使用。
-
-LocalSense 只需要普通摄像头，更容易进入真实学习场景。
-
-第三，本地隐私是优势。
-
-摄像头产品最大的问题是信任。
-
-如果后续做成桌面应用或浏览器插件，可以继续保持不上传原始视频，只保存统计结果。
-
-潜在方向包括：
-
-- 个人学习效率工具。
-- 自习室增值服务。
-- 在线学习平台插件。
-- 桌面端本地专注度报告。
-
-## 11. 社会影响
-
-LocalSense 希望带来的影响不是“监督别人”，而是“帮助自己复盘”。
-
-正面影响包括：
-
-- 帮助学生理解自己的注意力节奏。
-- 减少无效学习时间。
-- 让纸笔学习也能被正确识别。
-- 展示一种本地隐私友好的 AI 使用方式。
-- 帮助用户用数据调整学习方法。
-
-我们也意识到这个项目有风险。
-
-摄像头分析如果被滥用，可能变成压力很大的监控工具。
-
-所以 LocalSense 应该坚持几个原则：
-
-- 用户主动开启。
-- 明确显示摄像头正在使用。
-- 可以随时停止。
-- 默认不上传视频。
-- 不用单次分数评价一个人的能力或态度。
-- 不把表情识别当作心理判断。
-
-例如 `tired-like` 只是表示视觉上类似疲劳，不代表医学判断。
-
-`frown-like` 只是表示眉部紧张，不代表情绪结论。
-
-## 12. 已完成的验证
-
-Python 文件可以编译通过：
+We verified the current prototype with:
 
 ```powershell
 python -m py_compile src\localsense\camera.py src\localsense\focus_core.py src\localsense\realtime_app.py src\localsense\web_server.py
-```
-
-核心逻辑 self-check 通过：
-
-```powershell
 python -m src.localsense.realtime_app --self-check
-```
-
-前端 JS 语法检查通过：
-
-```powershell
 node --check src\app\js\app.js
 ```
 
-本地 API 验证过：
+The local API flow has also been checked:
 
-- `/` 可以打开。
-- `/css/style.css` 可以加载。
-- `/js/app.js` 可以加载。
-- `/start` 可以启动。
-- `/metrics` 可以返回实时状态。
-- `/stop` 可以停止并返回分析。
-- 停止后 history 会压缩成约 20 个节点。
+- `/start` starts recording
+- `/metrics` returns live status and scores
+- `/video` streams live frames
+- `/stop` returns session analysis and compressed history
 
-纸笔模式也做过逻辑验证：
+Paper mode logic was checked separately:
 
 ```text
 paper_down attention = 100.0
 paper_not_down attention = 71.5
 ```
 
-这说明低头看纸在 paper work 中确实会得到更高专注度。
+This confirms that looking down during paper work increases focus instead of lowering it.
 
-## 13. 当前限制
+## Current Limits
 
-LocalSense 现在还是 MVP。
+LocalSense is still an MVP.
 
-主要限制包括：
+Current limits:
 
-- 阈值主要来自工程经验，还没有大规模用户数据校准。
-- 光照太暗会影响检测。
-- 摄像头角度太偏会影响眼睛和头部判断。
-- 戴眼镜反光可能影响虹膜识别。
-- 当前需要本地 Python 环境。
-- 还没有长期历史记录。
-- 还没有导出报告。
-- 还没有个性化校准。
+- thresholds are based on engineering judgment, not large user studies
+- poor lighting can reduce accuracy
+- camera angle affects gaze and head estimation
+- glasses reflection may affect iris detection
+- the project still requires a local Python environment
+- long-term history and report export are not implemented yet
 
-这些不是不能解决的问题，但需要更多测试和迭代。
+## Next Steps
 
-## 14. 下一步计划
+The next improvements are:
 
-第一，增加校准流程。
+- add a short calibration step before each session
+- save multiple sessions for weekly trend analysis
+- export session reports
+- package the project as a desktop app
+- test the scoring rules with more real users
 
-不同人的坐姿、摄像头角度和屏幕位置不一样。
+## Summary
 
-如果用户开始前能完成一次 10 秒校准，分数会更稳定。
+LocalSense turns a normal webcam into a local focus analysis tool.
 
-第二，保存多次 session。
-
-现在系统更关注单次分析。
-
-后续可以加入每周趋势，让用户看到自己的注意力是否改善。
-
-第三，打包成更容易运行的应用。
-
-现在需要 Python 环境。
-
-如果做成桌面应用，普通用户会更容易使用。
-
-## 15. 总结
-
-LocalSense 从一个摄像头截图小功能，迭代成了一个完整的本地专注度分析网站。
-
-它现在已经打通了：
+It has a complete working loop:
 
 ```text
-摄像头采集
--> 人脸关键点识别
--> 眼睛/视线/头部/表情量化
--> 专注度计算
--> 实时图表
--> 停止后分析
+camera capture
+-> face and gaze detection
+-> score calculation
+-> live visualization
+-> session analysis
 ```
 
-我们认为这个项目的价值在于：
-
-- 它解决的是学习质量问题，不只是学习时长问题。
-- 它使用普通摄像头，不需要额外硬件。
-- 它默认本地处理，更适合隐私敏感场景。
-- 它支持屏幕、纸笔和混合三种真实工作方式。
-- 它给出的不是黑盒判断，而是可解释的指标和时间线。
-
-目前它还不是成熟产品，但已经是一个可以运行、可以演示、可以继续扩展的原型。
+The main value is not only measuring study time, but helping users understand study quality.
