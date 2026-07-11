@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LocalSense - Focus Tracking</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <span class="brand-name">LocalSense</span>
+  </div>
+  <nav class="nav">
+    <button id="homeTab" class="nav-btn active" onclick="showPage('home')">Home</button>
+    <button id="focusTab" class="nav-btn" onclick="showPage('focus')">Start Focusing</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ========== HOME PAGE ========== -->
+  <section id="home" class="page active">
+    <div class="hero">
+      <div class="hero-content">
+        <div class="hero-badge">Private / Local-First / Real-Time</div>
+        <h1 class="hero-title">
+          See your focus.<br>
+          <span class="hero-highlight">In real time.</span>
+        </h1>
+        <p class="hero-desc">
+          LocalSense uses your webcam to track eye direction, blink rate, and head posture
+          estimating your attention during screen work, paper work, and mixed study sessions.
+          Everything stays on your machine. No uploads. No cloud.
+        </p>
+        <div class="hero-actions">
+          <button class="btn-primary pulse" onclick="showPage('focus')">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+            Start Focusing
+          </button>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="focus-ring-demo">
+          <svg class="ring-bg" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="88" fill="none" stroke="var(--bg-tertiary)" stroke-width="8"/>
+            <circle cx="100" cy="100" r="88" fill="none" stroke="var(--accent)" stroke-width="8"
+              stroke-dasharray="553" stroke-dashoffset="110" stroke-linecap="round"
+              class="ring-animate"/>
+          </svg>
+          <div class="ring-value">78<span>%</span></div>
+          <div class="ring-label">Attention Score</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="features-section">
+      <div class="section-header">
+        <h2 class="section-title">How it works</h2>
+        <p class="section-sub">Three simple steps to understand your focus patterns</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">01</div>
+          <h3>Face Detection</h3>
+          <p>Your webcam captures facial landmarks, gaze direction, and head pose using on-device MediaPipe.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">02</div>
+          <h3>Score Calculation</h3>
+          <p>Eye openness, gaze centering, and head posture combine into a weighted attention score in real time.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">03</div>
+          <h3>Visual Feedback</h3>
+          <p>See live charts, session summaries, and focus segments so you can spot when your attention drifts.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="modes-section">
+      <div class="section-header">
+        <h2 class="section-title">Choose your work mode</h2>
+        <p class="section-sub">Each mode adjusts how head posture affects your score</p>
+      </div>
+      <div class="modes-grid">
+        <div class="mode-card">
+          <div class="mode-icon">PC</div>
+          <h3>Computer Work</h3>
+          <p>Looking at the screen matters most. Turning away lowers your posture score significantly.</p>
+          <span class="mode-hint">Default mode / Best for coding and reading</span>
+        </div>
+        <div class="mode-card">
+          <div class="mode-icon">NP</div>
+          <h3>Paper Work</h3>
+          <p>Looking down is expected and won't penalize you. Not facing downward lowers the posture score.</p>
+          <span class="mode-hint">Best for handwriting &amp; sketching</span>
+        </div>
+        <div class="mode-card">
+          <div class="mode-icon">MX</div>
+          <h3>Mixed Work</h3>
+          <p>Forward and downward postures are accepted. Looking left, right, or up lowers your score.</p>
+          <span class="mode-hint">Best for switching between tasks</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="privacy-section">
+      <div class="privacy-card">
+        <div class="privacy-icon">LOCAL</div>
+        <h3>Your data stays on your computer</h3>
+        <p>All processing happens locally with MediaPipe. Nothing is uploaded, stored in the cloud, or shared. The camera feed never leaves your device.</p>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <p>LocalSense / Powered by MediaPipe / 100% local processing</p>
+    </footer>
+  </section>
+
+  <!-- ========== FOCUS PAGE ========== -->
+  <section id="focus" class="page">
+    <div class="focus-layout">
+
+      <!-- Controls -->
+      <div class="control-bar">
+        <div class="control-left">
+          <select id="modeSelect" class="select-mode">
+            <option value="computer">Computer work</option>
+            <option value="paper">Paper work</option>
+            <option value="mixed">Mixed work</option>
+          </select>
+          <button id="startBtn" class="btn-primary" onclick="startSession()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5,3 19,12 5,21"/></svg>
+            Start
+          </button>
+          <button id="stopBtn" class="btn-secondary" onclick="stopSession()" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+            Stop
+          </button>
+        </div>
+        <div class="control-right">
+          <label class="toggle-label">
+            <input id="detailToggle" type="checkbox" onchange="toggleDetails()">
+            <span class="toggle-switch"></span>
+            <span>Show all metrics</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Session analysis -->
+      <div class="analysis-card" id="analysis" style="display:none">
+        <div class="card-header"><h3>Session Analysis</h3></div>
+        <div id="analysisContent"></div>
+      </div>
+
+      <!-- Camera + KPIs -->
+      <div class="focus-main">
+        <div class="video-card">
+          <div class="video-container" id="videoContainer">
+            <div class="video-placeholder">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3">
+                <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>
+              </svg>
+              <span>Camera is off</span>
+            </div>
+          </div>
+          <div class="kpi-row">
+            <div class="kpi attention-kpi">
+              <span class="kpi-label">Attention</span>
+              <span class="kpi-value" id="attention">0.0</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Status</span>
+              <span class="kpi-value kpi-state" id="state">Idle</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">FPS</span>
+              <span class="kpi-value" id="fps">0.0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Score panel -->
+        <div class="scores-card">
+          <div class="card-header">
+            <h3>Current Score</h3>
+            <span class="attention-ring-wrap">
+              <svg class="attention-ring" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="34" fill="none" stroke="var(--bg-tertiary)" stroke-width="6"/>
+                <circle cx="40" cy="40" r="34" fill="none" stroke="var(--accent)" stroke-width="6"
+                  stroke-linecap="round" id="attentionRing" stroke-dasharray="213.6" stroke-dashoffset="213.6"
+                  transform="rotate(-90 40 40)"/>
+              </svg>
+              <span class="attention-ring-text" id="attentionRingText">0</span>
+            </span>
+          </div>
+          <div id="scores" class="scores-list"></div>
+        </div>
+      </div>
+
+      <!-- Chart section -->
+      <div class="chart-card">
+        <div class="card-header">
+          <h3>Attention Timeline</h3>
+        </div>
+        <div id="chartTooltip" class="chart-tooltip" hidden></div>
+        <canvas id="chart" width="1200" height="320"></canvas>
+        <div id="legend" class="chart-legend"></div>
+        <div id="metricPicker" class="metric-picker"></div>
+        <canvas id="timeline" width="1200" height="80"></canvas>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<script src="js/app.js"></script>
+</body>
+</html>

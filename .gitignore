@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+server.out
+server.err
+captures/*.jpg
